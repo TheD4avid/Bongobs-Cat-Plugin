@@ -189,7 +189,7 @@ jobs:
       # 10. Empaquetar el ZIP instalable (igual que Bongo.Cat.zip):
       #     obs-plugins/64bit/bongobs-cat.dll
       #     data/obs-plugins/bongobs-cat/locale/*.ini
-      #     Bango Cat/ (toda la carpeta Resources/Bango Cat del repo)
+      #     bin/64bit/Bango Cat/ (toda la carpeta Resources/Bango Cat del repo)
       - name: 'Package Bongo.Cat-xbox.zip'
         shell: pwsh
         run: |
@@ -197,7 +197,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$stage/obs-plugins/64bit" | Out-Null
           Copy-Item "obs-studio/build64/rundir/${{ env.CONFIG }}/obs-plugins/64bit/bongobs-cat.dll" "$stage/obs-plugins/64bit/"
           Copy-Item "obs-studio/build64/rundir/${{ env.CONFIG }}/data" "$stage/data" -Recurse
-          Copy-Item "plugin/Resources/Bango Cat" "$stage/" -Recurse
+          New-Item -ItemType Directory -Force -Path "$stage/bin/64bit" | Out-Null
+                    Copy-Item "plugin/Resources/Bango Cat" "$stage/bin/64bit/" -Recurse
           Remove-Item "$stage/obs-plugins/64bit/*.pdb" -ErrorAction SilentlyContinue
           @(
             'Bongo Cat - modo mando Xbox (OBS Studio 27.2.4, 64-bit)',
@@ -208,10 +209,11 @@ jobs:
             '   (p. ej. C:\Program Files\obs-studio). Debe quedar:',
             '     obs-plugins\64bit\bongobs-cat.dll',
             '     data\obs-plugins\bongobs-cat\locale\*.ini',
-            '     Bango Cat\mode\xbox\...',
+            '     bin\64bit\Bango Cat\mode\xbox\...',
             '3. Conecta el mando Xbox ANTES de abrir OBS.',
             '4. En OBS, anade la fuente "bongobs cat" y elige Mode: xbox.',
             '   Activa "Xbox Controller" en las propiedades de la fuente.',
+                        '   La plantilla del mando es un EasySMX D05 (foto real).',
             '   Si tienes varios mandos, ajusta "Controller Index (0-3)".',
             '',
             'COMPATIBILIDAD: solo OBS Studio 27.2.4 (64-bit) en Windows.',
