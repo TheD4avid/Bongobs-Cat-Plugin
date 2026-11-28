@@ -102,7 +102,7 @@ set(${APP_NAME}_SOURCES
 	GamepadManager.cpp
 	EventManager.cpp
 	Define.cpp
-	json.cpp
+	jsoncpp.cpp
 	InfoReader.cpp
 	)
 
