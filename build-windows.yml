@@ -1,0 +1,229 @@
+# Build del plugin Bongobs-Cat-Plugin (modo mando Xbox) para OBS Studio 27.2.4
+# en Windows 64-bit, con GitHub Actions.
+#
+# Estrategia (verificada contra el tag 27.2.4 de obs-studio):
+# - Runner windows-2022 (windows-2019 fue retirado el 30-06-2025).
+# - Se compila OBS 27.2.4 con el generador "Visual Studio 17 2022" y el
+#   toolset v142 (-T v142), que es el que exige el CMakeLists.txt del plugin
+#   (solo acepta MSVC 1800/1900/191x/192x). El toolset v142 viene
+#   preinstalado en la imagen windows-2022; si faltara, hay un paso de
+#   fallback que lo instala con vs_installer.exe.
+# - El plugin se integra en el arbol de OBS (plugins/bongobs-cat +
+#   add_subdirectory en plugins/CMakeLists.txt) porque los helpers
+#   install_obs_plugin_with_data solo existen dentro del arbol de OBS.
+# - Solo se compila el target bongobs-cat (con sus dependencias libobs,
+#   Framework, glew y glfw). No se compila toda la solucion.
+# - No se descargan ni VLC ni CEF: BUILD_BROWSER=OFF, BUILD_VST=OFF y
+#   ENABLE_VLC sin definir saltan esos plugins, que el plugin no necesita.
+# - El ZIP final replica el Bongo.Cat.zip original: se descomprime en la
+#   raiz de OBS (obs-plugins/64bit/*.dll, data/obs-plugins/*, Bango Cat/).
+
+name: Build Bongo Cat (Windows, OBS 27.2.4)
+
+on:
+  push:
+    branches: [xbox-controller]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+env:
+  OBS_VERSION: '27.2.4'
+  OBS_DEPS_VERSION: '2022-01-31'
+  QT_VERSION: '5.15.2'
+  CMAKE_GENERATOR: 'Visual Studio 17 2022'
+  CMAKE_TOOLSET: 'v142'
+  # Windows 11 SDK 22621: preinstalado en windows-2022 y >= 10.0.20348,
+  # que es el minimo que exige el CMakeLists.txt de OBS 27.2.4.
+  CMAKE_SYSTEM_VERSION: '10.0.22621.0'
+  CONFIG: 'RelWithDebInfo'
+
+jobs:
+  build-windows:
+    name: 'Windows 64-bit (OBS 27.2.4 + MSVC v142)'
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    steps:
+      # 1. Codigo del plugin (este repo, rama xbox-controller) en ./plugin
+      - name: 'Checkout plugin (this repo)'
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+          fetch-depth: 1
+
+      # 2. OBS Studio 27.2.4 con submoudulos (igual que el CI original)
+      - name: 'Checkout OBS Studio 27.2.4'
+        uses: actions/checkout@v4
+        with:
+          repository: obsproject/obs-studio
+          ref: '27.2.4'
+          path: obs-studio
+          submodules: recursive
+          fetch-depth: 1
+          fetch-tags: true
+
+      # 3. Fijar CMake 3.31.6: la imagen puede traer CMake 4.x y el
+      #    CMakeLists.txt de OBS 27.2.4 es de la era 3.10/3.16.
+      - name: 'Pin CMake 3.31.6'
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: '3.31.6'
+
+      - name: 'Add msbuild to PATH'
+        uses: microsoft/setup-msbuild@v2
+
+      # 4. Dependencias con cache (Qt ~700 MB, obs-deps ~250 MB)
+      - name: 'Cache Qt 5.15.2'
+        id: qt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/cmbuild/QT
+          key: windows-qt-${{ env.QT_VERSION }}-v1
+
+      - name: 'Cache OBS prebuilt dependencies'
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/cmbuild/deps
+          key: windows-deps-${{ env.OBS_DEPS_VERSION }}-v1
+
+      - name: 'Install Qt 5.15.2 (MSVC2019 64-bit)'
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE/cmbuild/QT" | Out-Null
+          curl.exe -kL "https://cdn-fastly.obsproject.com/downloads/Qt_${{ env.QT_VERSION }}.7z" -f --retry 5 -C - -o Qt.7z
+          7z x Qt.7z "-o$env:GITHUB_WORKSPACE/cmbuild/QT"
+          if (-not (Test-Path "$env:GITHUB_WORKSPACE/cmbuild/QT/${{ env.QT_VERSION }}/msvc2019_64/bin/qmake.exe")) {
+            throw "Qt no quedo en cmbuild/QT/${{ env.QT_VERSION }}/msvc2019_64"
+          }
+
+      - name: 'Install OBS prebuilt dependencies'
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE/cmbuild/deps" | Out-Null
+          curl.exe -L "https://github.com/obsproject/obs-deps/releases/download/win-${{ env.OBS_DEPS_VERSION }}/windows-deps-${{ env.OBS_DEPS_VERSION }}.zip" --retry 5 -C - -o deps.zip
+          7z x deps.zip "-o$env:GITHUB_WORKSPACE/cmbuild/deps"
+          if (-not (Test-Path "$env:GITHUB_WORKSPACE/cmbuild/deps/win64")) {
+            throw "obs-deps no quedo en cmbuild/deps/win64"
+          }
+
+      # 5. Integrar el plugin en el arbol de OBS
+      - name: 'Integrate plugin into OBS tree'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "obs-studio/plugins/bongobs-cat" | Out-Null
+          Get-ChildItem -Path "plugin" -Force -Exclude .git, .github | Copy-Item -Destination "obs-studio/plugins/bongobs-cat" -Recurse -Force
+          Add-Content -Path "obs-studio/plugins/CMakeLists.txt" -Value ""
+          Add-Content -Path "obs-studio/plugins/CMakeLists.txt" -Value "add_subdirectory(bongobs-cat)"
+          Get-Content "obs-studio/plugins/CMakeLists.txt" -Tail 3
+          if (-not (Test-Path "obs-studio/plugins/bongobs-cat/CMakeLists.txt")) {
+            throw "No se copio el CMakeLists.txt del plugin"
+          }
+
+      # 6. Verificar que el toolset v142 existe (diagnostico temprano)
+      - name: 'Check MSVC v142 toolset'
+        id: v142
+        shell: pwsh
+        run: |
+          $toolsets = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Write-Host "Installed MSVC toolsets: $($toolsets -join ', ')"
+          $found = @($toolsets | Where-Object { $_ -like '14.2*' }).Count -gt 0
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "found=$($found.ToString().ToLower())"
+
+      # Fallback si la imagen ya no trae v142: instalar el componente con
+      # el instalador de Visual Studio (~10-20 min). Solo corre si falta.
+      - name: 'Install MSVC v142 toolset (fallback)'
+        if: steps.v142.outputs.found != 'true'
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "C:\Program Files\Microsoft Visual Studio\2022\Enterprise" --add Microsoft.VisualStudio.ComponentGroup.VC.Tools.142.x86.x64 --quiet --norestart --nocache
+          if ($LASTEXITCODE -ne 0) { throw "vs_installer.exe fallo con codigo $LASTEXITCODE" }
+
+      # 7. Configurar: generador VS 2022 + toolset v142 + SDK 22621.
+      #    BUILD_BROWSER/VST OFF y sin ENABLE_VLC: no hacen falta CEF ni VLC.
+      - name: 'Configure (VS2022 generator, v142 toolset)'
+        shell: pwsh
+        run: |
+          $ws = ($env:GITHUB_WORKSPACE -replace '\\', '/')
+          cmake -S obs-studio -B obs-studio/build64 `
+            -G "${{ env.CMAKE_GENERATOR }}" -T ${{ env.CMAKE_TOOLSET }} -A x64 `
+            -DCMAKE_SYSTEM_VERSION="${{ env.CMAKE_SYSTEM_VERSION }}" `
+            -DCMAKE_BUILD_TYPE=${{ env.CONFIG }} `
+            -DCMAKE_EXE_LINKER_FLAGS="/machine:x64" `
+            -DBUILD_BROWSER=OFF -DBUILD_VST=OFF `
+            -DDepsPath="$ws/cmbuild/deps/win64" `
+            -DQTDIR="$ws/cmbuild/QT/${{ env.QT_VERSION }}/msvc2019_64" `
+            -DCOPY_DEPENDENCIES=TRUE -DCOPIED_DEPENDENCIES=FALSE
+
+      # 8. Compilar solo el plugin (sus dependencias libobs, Framework,
+      #    glew y glfw se compilan automaticamente por ser dependencias
+      #    del target). Mucho mas rapido que toda la solucion.
+      - name: 'Build plugin target only'
+        shell: pwsh
+        timeout-minutes: 45
+        run: cmake --build obs-studio/build64 --config ${{ env.CONFIG }} --target bongobs-cat --parallel
+
+      # 9. Verificar salidas: el post-build de install_obs_plugin_with_data
+      #    deja el DLL en rundir/.../obs-plugins/64bit y los datos en
+      #    rundir/.../data/obs-plugins/bongobs-cat.
+      - name: 'Verify build outputs'
+        shell: pwsh
+        run: |
+          $dll = "obs-studio/build64/rundir/${{ env.CONFIG }}/obs-plugins/64bit/bongobs-cat.dll"
+          if (-not (Test-Path $dll)) { throw "bongobs-cat.dll no existe en $dll" }
+          $data = "obs-studio/build64/rundir/${{ env.CONFIG }}/data/obs-plugins/bongobs-cat"
+          if (-not (Test-Path $data)) { throw "Datos del plugin no existen en $data" }
+          Get-ChildItem $dll | Select-Object FullName, Length
+          Get-ChildItem $data -Recurse | Select-Object FullName, Length
+          $dumpbin = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if ($dumpbin) {
+            & $dumpbin /dependents $dll
+          } else {
+            Write-Host "dumpbin no encontrado, se omite la revision de imports"
+          }
+
+      # 10. Empaquetar el ZIP instalable (igual que Bongo.Cat.zip):
+      #     obs-plugins/64bit/bongobs-cat.dll
+      #     data/obs-plugins/bongobs-cat/locale/*.ini
+      #     Bango Cat/ (toda la carpeta Resources/Bango Cat del repo)
+      - name: 'Package Bongo.Cat-xbox.zip'
+        shell: pwsh
+        run: |
+          $stage = "$env:GITHUB_WORKSPACE/stage"
+          New-Item -ItemType Directory -Force -Path "$stage/obs-plugins/64bit" | Out-Null
+          Copy-Item "obs-studio/build64/rundir/${{ env.CONFIG }}/obs-plugins/64bit/bongobs-cat.dll" "$stage/obs-plugins/64bit/"
+          Copy-Item "obs-studio/build64/rundir/${{ env.CONFIG }}/data" "$stage/data" -Recurse
+          Copy-Item "plugin/Resources/Bango Cat" "$stage/" -Recurse
+          Remove-Item "$stage/obs-plugins/64bit/*.pdb" -ErrorAction SilentlyContinue
+          @(
+            'Bongo Cat - modo mando Xbox (OBS Studio 27.2.4, 64-bit)',
+            '',
+            'INSTALACION',
+            '1. Cierra OBS.',
+            '2. Descomprime este ZIP en la raiz de tu instalacion de OBS',
+            '   (p. ej. C:\Program Files\obs-studio). Debe quedar:',
+            '     obs-plugins\64bit\bongobs-cat.dll',
+            '     data\obs-plugins\bongobs-cat\locale\*.ini',
+            '     Bango Cat\mode\xbox\...',
+            '3. Conecta el mando Xbox ANTES de abrir OBS.',
+            '4. En OBS, anade la fuente "bongobs cat" y elige Mode: xbox.',
+            '   Activa "Xbox Controller" en las propiedades de la fuente.',
+            '   Si tienes varios mandos, ajusta "Controller Index (0-3)".',
+            '',
+            'COMPATIBILIDAD: solo OBS Studio 27.2.4 (64-bit) en Windows.',
+            'El boton Guia (Xbox) no se puede leer con XInput y no se ilumina.'
+          ) | Set-Content -Path "$stage/LEEME-INSTALACION.txt" -Encoding UTF8
+          7z a -tzip "$env:GITHUB_WORKSPACE/Bongo.Cat-xbox.zip" "$stage/*"
+          Get-ChildItem "$env:GITHUB_WORKSPACE/Bongo.Cat-xbox.zip" | Select-Object FullName, Length
+
+      - name: 'Upload artifact'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bongo.Cat-xbox-windows-x64
+          path: Bongo.Cat-xbox.zip
+          if-no-files-found: error
+          retention-days: 30
