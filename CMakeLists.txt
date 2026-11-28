@@ -99,6 +99,7 @@ set(${APP_NAME}_SOURCES
 	LAppAllocator.cpp
         Sprite.cpp
         Hook.cpp
+	GamepadManager.cpp
 	EventManager.cpp
 	Define.cpp
 	json.cpp
@@ -118,6 +119,7 @@ set(${APP_NAME}_HEADERS
 	VtuberPlugin.hpp
         Sprite.hpp
         Hook.hpp
+        GamepadManager.hpp
         EventManager.hpp
 	InfoReader.hpp
 	json.h

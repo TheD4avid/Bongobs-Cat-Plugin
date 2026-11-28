@@ -10,6 +10,7 @@
 #include "Sprite.hpp"
 #include "EventManager.hpp"
 #include "InfoReader.hpp"
+#include "GamepadManager.hpp"
 
 using namespace std;
 using namespace Define;
@@ -173,6 +174,63 @@ void View::RenderKeys(int id)
 	}
 }
 
+void View::RenderGamepad(int id)
+{
+	// Sondeo una vez por fotograma (hilo de render). XInputGetState es
+	// barato y no bloquea; si no hay mando, Poll devuelve false y todo
+	// queda en reposo.
+	GamepadState state;
+	GamepadManager::Poll(state);
+	eventManager->SetGamepadConnected(state.connected);
+	for (int i = 0; i < 16; i++)
+		eventManager->SetGamepadButton(i, state.buttons[i]);
+	eventManager->SetGamepadAnalog(state.leftX, state.leftY,
+		state.rightX, state.rightY, state.leftTrigger,
+		state.rightTrigger);
+
+	Mode &mode = _viewData[id]._mode[_mod];
+	if (mode._leftStickCap == NULL && mode._rightStickCap == NULL &&
+	    mode._leftTrigger == NULL && mode._rightTrigger == NULL)
+		return;
+
+	// El sprite de canvas completo esta centrado en el buffer en reposo,
+	// asi que desplazar su centro (dx, dy) desplaza el cap del stick
+	// exactamente esa cantidad. Y positivo de XInput = hacia arriba,
+	// igual que el eje Y del buffer.
+	float cx = VtuberDelegate::GetInstance()->getBufferWidth(id) * 0.5f;
+	float cy = VtuberDelegate::GetInstance()->getBufferHeight(id) * 0.5f;
+
+	if (mode._leftStickCap) {
+		mode._leftStickCap->ResetLocation(
+			cx + eventManager->GetGamepadLX() * mode._stickTravel,
+			cy + eventManager->GetGamepadLY() * mode._stickTravel);
+		mode._leftStickCap->Render(id);
+	}
+	if (mode._rightStickCap) {
+		mode._rightStickCap->ResetLocation(
+			cx + eventManager->GetGamepadRX() * mode._stickTravel,
+			cy + eventManager->GetGamepadRY() * mode._stickTravel);
+		mode._rightStickCap->Render(id);
+	}
+	// Gatillos: el overlay se intensifica con la presion (0..1).
+	if (mode._leftTrigger) {
+		float p = eventManager->GetGamepadLT();
+		if (p > 0.01f) {
+			mode._leftTrigger->SetColor(1.0f, 1.0f, 1.0f,
+						    0.25f + 0.75f * p);
+			mode._leftTrigger->Render(id);
+		}
+	}
+	if (mode._rightTrigger) {
+		float p = eventManager->GetGamepadRT();
+		if (p > 0.01f) {
+			mode._rightTrigger->SetColor(1.0f, 1.0f, 1.0f,
+						     0.25f + 0.75f * p);
+			mode._rightTrigger->Render(id);
+		}
+	}
+}
+
 bool View::RenderLeftHands(int id) {
 
 	Live2DManager *Live2DManager = Live2DManager::GetInstance();
@@ -273,6 +331,9 @@ void View::Render(int id)
 
 	//render key
 	RenderKeys(id);
+
+	//sondea el mando Xbox y dibuja sticks y gatillos (modo xbox)
+	RenderGamepad(id);
 
 	RenderCat(id);
 
@@ -463,8 +524,72 @@ void View::InitializeSpirite(int id) {
 			_viewData[id]._mode[_modelCount]._rightHandUp = NULL;
 			_viewData[id]._mode[_modelCount]._rightHandsCount = 0;
 		}
-			
-		
+
+		/***************************** gamepad sticks & triggers ***************************************/
+		// Solo el modo xbox trae estos campos; en los demas quedan NULL
+		// y RenderGamepad() no dibuja nada extra.
+		_viewData[id]._mode[_modelCount]._leftStickCap = NULL;
+		_viewData[id]._mode[_modelCount]._rightStickCap = NULL;
+		_viewData[id]._mode[_modelCount]._leftTrigger = NULL;
+		_viewData[id]._mode[_modelCount]._rightTrigger = NULL;
+		_viewData[id]._mode[_modelCount]._stickTravel =
+			(_modeinfo[_modelCount].StickTravelPx > 0
+				 ? static_cast<float>(_modeinfo[_modelCount].StickTravelPx)
+				 : 10.0f) * (static_cast<float>(width) / 612.0f);
+
+		if (strcmp(_modeinfo[_modelCount].LeftStickImageName, "") != 0) {
+			LAppTextureManager::TextureInfo *stickTexture =
+				textureManager->CreateTextureFromPngFile(
+					targetPath +
+					_modeinfo[_modelCount].LeftStickImageName);
+			float x = width * 0.5f;
+			float y = height * 0.5f;
+			float fWidth = static_cast<float>(width * 0.5);
+			float fHeight = static_cast<float>(height * 0.5);
+			_viewData[id]._mode[_modelCount]._leftStickCap =
+				new Sprite(x, y, fWidth, fHeight,
+					   stickTexture->id, _programId);
+		}
+		if (strcmp(_modeinfo[_modelCount].RightStickImageName, "") != 0) {
+			LAppTextureManager::TextureInfo *stickTexture =
+				textureManager->CreateTextureFromPngFile(
+					targetPath +
+					_modeinfo[_modelCount].RightStickImageName);
+			float x = width * 0.5f;
+			float y = height * 0.5f;
+			float fWidth = static_cast<float>(width * 0.5);
+			float fHeight = static_cast<float>(height * 0.5);
+			_viewData[id]._mode[_modelCount]._rightStickCap =
+				new Sprite(x, y, fWidth, fHeight,
+					   stickTexture->id, _programId);
+		}
+		if (strcmp(_modeinfo[_modelCount].LeftTriggerImageName, "") != 0) {
+			LAppTextureManager::TextureInfo *triggerTexture =
+				textureManager->CreateTextureFromPngFile(
+					targetPath +
+					_modeinfo[_modelCount].LeftTriggerImageName);
+			float x = width * 0.5f;
+			float y = height * 0.5f;
+			float fWidth = static_cast<float>(width * 0.5);
+			float fHeight = static_cast<float>(height * 0.5);
+			_viewData[id]._mode[_modelCount]._leftTrigger =
+				new Sprite(x, y, fWidth, fHeight,
+					   triggerTexture->id, _programId);
+		}
+		if (strcmp(_modeinfo[_modelCount].RightTriggerImageName, "") != 0) {
+			LAppTextureManager::TextureInfo *triggerTexture =
+				textureManager->CreateTextureFromPngFile(
+					targetPath +
+					_modeinfo[_modelCount].RightTriggerImageName);
+			float x = width * 0.5f;
+			float y = height * 0.5f;
+			float fWidth = static_cast<float>(width * 0.5);
+			float fHeight = static_cast<float>(height * 0.5);
+			_viewData[id]._mode[_modelCount]._rightTrigger =
+				new Sprite(x, y, fWidth, fHeight,
+					   triggerTexture->id, _programId);
+		}
+
 	}
 
 }

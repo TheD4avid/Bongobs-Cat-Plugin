@@ -8,6 +8,7 @@
 #include "EventManager.hpp"
 #include <math.h>
 #include <Windows.h>
+#include "Define.hpp"
 
 EventManager::EventManager()
     : _startY(0.0f)
@@ -25,6 +26,13 @@ EventManager::EventManager()
     , _relativemouseY(0)
     ,_leftButton(false)
     ,_rightButton(false)
+    , _gamepadLX(0.0f)
+    , _gamepadLY(0.0f)
+    , _gamepadRX(0.0f)
+    , _gamepadRY(0.0f)
+    , _gamepadLT(0.0f)
+    , _gamepadRT(0.0f)
+    , _gamepadConnected(false)
 {
 	for (int i = 0; i < KEYAMOUT; i++)
 		_keyEvent[i].KeyBoardSignal = false;
@@ -100,6 +108,29 @@ void EventManager::KeyEventDown(int key)
 
 void EventManager::KeyEventUp(int key) {
 	_keyEvent[key].KeyBoardSignal = false;
+}
+
+void EventManager::SetGamepadButton(int index, bool pressed)
+{
+    if (index < 0 || index >= 16)
+        return;
+    _keyEvent[Define::GamepadKeyBase + index].KeyBoardSignal = pressed;
+}
+
+void EventManager::SetGamepadAnalog(float lx, float ly, float rx, float ry,
+                                    float lt, float rt)
+{
+    _gamepadLX = lx;
+    _gamepadLY = ly;
+    _gamepadRX = rx;
+    _gamepadRY = ry;
+    _gamepadLT = lt;
+    _gamepadRT = rt;
+}
+
+void EventManager::SetGamepadConnected(bool connected)
+{
+    _gamepadConnected = connected;
 }
 
 void EventManager::LeftButtonDown() {

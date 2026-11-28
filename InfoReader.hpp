@@ -32,6 +32,18 @@ struct MODE_INFO {
 	char *RightHandImagePath;
 	char *RightHandUpImageName;
 	char *RightHandImageName[MAXKEYCOUNT];
+
+	// --- Modo mando Xbox (opcionales; vacios en los demas modos) ---
+	// Sprites de los sticks: imagenes transparentes de canvas completo
+	// con solo el cap del stick en su posicion de reposo. View las
+	// desplaza cada fotograma segun el stick analogico.
+	char *LeftStickImageName;
+	char *RightStickImageName;
+	// Recorrido maximo del stick en px del canvas (612x354).
+	int StickTravelPx;
+	// Sprites de los gatillos: se dibujan con alfa segun la presion.
+	char *LeftTriggerImageName;
+	char *RightTriggerImageName;
 };
 
 struct  FACE_INFO{

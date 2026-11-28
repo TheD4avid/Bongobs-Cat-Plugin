@@ -43,14 +43,23 @@ namespace Define {
     const csmChar *ParaLeftButton = "ParamMouseLeftDown";
     const csmChar *ParaRightButton = "ParamMouseRightDown";
 
-    const csmInt32 KeyAmount = 61;
+    const csmInt32 KeyAmount = 77;
     const csmChar *KeyDefine[] = {
 	    "a","b","c","d","e","f","g","h","i","j","k","l",
 	    "m","n","o","p","q","r","s","t","u","v","w","x","y","z",
 	    "0","1", "2","3","4","5","6", "7", "8","9",
 	    "space","lshift","lctrl",
 	    "f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12",
-	    "up","down","left","right","<",">","[","]","rshift","rctrl"};
+	    "up","down","left","right","<",">","[","]","rshift","rctrl",
+	    // 61..76: botones del mando Xbox, en el mismo orden que
+	    // GamepadManager::Poll() y que KeyUse del modo "xbox".
+	    "pad_a","pad_b","pad_x","pad_y",
+	    "pad_lb","pad_rb","pad_lt","pad_rt",
+	    "pad_back","pad_start","pad_ls","pad_rs",
+	    "pad_up","pad_down","pad_left","pad_right"};
+
+    // Primer indice de KeyDefine que corresponde a un boton de mando.
+    const csmInt32 GamepadKeyBase = 61;
 
     const csmChar *ResourcesPath = "Bango Cat/";
 

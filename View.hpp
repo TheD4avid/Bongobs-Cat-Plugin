@@ -55,6 +55,17 @@ struct Mode {
 
 	uint16_t _keysCount;
 	Sprite *_keys[MAXKEYCOUNT];
+
+	// --- Modo mando Xbox (NULL en los demas modos) -------------------
+	// Caps de los sticks: sprites de canvas completo con solo el cap,
+	// que se desplazan con ResetLocation() segun el stick analogico.
+	Sprite *_leftStickCap;
+	Sprite *_rightStickCap;
+	// Recorrido maximo del stick en px del buffer de render.
+	float _stickTravel;
+	// Gatillos: se dibujan con alfa segun la presion (0..1).
+	Sprite *_leftTrigger;
+	Sprite *_rightTrigger;
 };
 
 struct ViewData {
@@ -137,6 +148,11 @@ private:
     void RenderCat(int id);
 
     void RenderKeys(int id);
+
+    // Sondea el mando Xbox (XInput) y dibuja sticks y gatillos del modo
+    // actual, si los tiene. Los botones digitales ya los dibuja
+    // RenderKeys() a traves de EventManager.
+    void RenderGamepad(int id);
 
     bool RenderLeftHands(int id);
 

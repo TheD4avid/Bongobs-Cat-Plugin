@@ -4,6 +4,7 @@
 */
 #include "VtuberPlugin.hpp"
 #include "VtuberFrameWork.hpp"
+#include "GamepadManager.hpp"
 #include <obs-module.h>
 
 namespace{
@@ -43,6 +44,11 @@ void * VtuberPlugin::VtuberPlugin::VtuberCreate(obs_data_t *settings,
 	bool mouse_horizontal_flip =obs_data_get_bool(settings, "mouse_horizontal_flip");
 	bool mouse_vertical_flip =obs_data_get_bool(settings, "mouse_vertical_flip");
 	bool mask = obs_data_get_bool(settings, "mask");
+
+	// Mando Xbox: se lee con XInput en cada fotograma (ver GamepadManager).
+	GamepadManager::SetEnabled(obs_data_get_bool(settings, "gamepad"));
+	GamepadManager::SetIndex(
+		static_cast<int>(obs_data_get_int(settings, "gamepad_index")));
 
 	VtuberFrameWork::InitVtuber(vtb->modelId);
 
@@ -150,7 +156,10 @@ obs_properties_t * VtuberPlugin::VtuberPlugin::VtuberGetProperties(void *data)
 	obs_properties_add_bool(ppts, "breath", obs_module_text("Breath"));
 	obs_properties_add_bool(ppts, "eyeblink", obs_module_text("EyeBlink"));
 	obs_properties_add_bool(ppts, "track", obs_module_text("Mouse Tracktion"));
-	
+	obs_properties_add_bool(ppts, "gamepad", obs_module_text("Xbox Controller"));
+	obs_properties_add_int_slider(ppts, "gamepad_index",
+				      obs_module_text("Controller Index (0-3)"),
+				      0, 3, 1);
 
 	return ppts;
 }
@@ -177,6 +186,10 @@ void VtuberPlugin::VtuberPlugin::Vtuber_update(
 	bool mouse_vertical_flip =obs_data_get_bool(settings, "mouse_vertical_flip");
 	bool mask = obs_data_get_bool(settings, "mask");
 
+	GamepadManager::SetEnabled(obs_data_get_bool(settings, "gamepad"));
+	GamepadManager::SetIndex(
+		static_cast<int>(obs_data_get_int(settings, "gamepad_index")));
+
 	const char *vtb_str = NULL; //obs_data_get_string(settings, "models_path");
 
 	VtuberFrameWork::UpData(vtb->modelId, x, y, width, height, vscale,
@@ -201,6 +214,8 @@ void VtuberPlugin::VtuberPlugin::Vtuber_defaults(
 	obs_data_set_default_bool(settings, "track", true);
 	obs_data_set_default_string(settings, "Mode", "standard");
 	obs_data_set_default_bool(settings, "live2d", true);
+	obs_data_set_default_bool(settings, "gamepad", true);
+	obs_data_set_default_int(settings, "gamepad_index", 0);
 	obs_data_set_default_bool(settings, "relative_mouse", false);
 	obs_data_set_default_bool(settings, "mouse_horizontal_flip",true);
 	obs_data_set_default_bool(settings, "mouse_vertical_flip",true);

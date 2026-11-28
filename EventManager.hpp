@@ -82,6 +82,24 @@ public:
 
     void KeyEventUp(int key);
 
+    // --- Mando Xbox (GamepadManager) ---------------------------------
+    // Los botones del mando usan los indices GamepadKeyBase..GamepadKeyBase+15
+    // del mismo array _keyEvent que el teclado, asi View::RenderKeys los
+    // dibuja con el mismo mecanismo. Solo los escribe el hilo de render
+    // (View::Render), nunca el hilo del hook de teclado.
+    void SetGamepadButton(int index, bool pressed);
+    void SetGamepadAnalog(float lx, float ly, float rx, float ry,
+                          float lt, float rt);
+    void SetGamepadConnected(bool connected);
+
+    bool IsGamepadConnected() const { return _gamepadConnected; }
+    float GetGamepadLX() const { return _gamepadLX; }
+    float GetGamepadLY() const { return _gamepadLY; }
+    float GetGamepadRX() const { return _gamepadRX; }
+    float GetGamepadRY() const { return _gamepadRY; }
+    float GetGamepadLT() const { return _gamepadLT; }
+    float GetGamepadRT() const { return _gamepadRT; }
+
     void LeftButtonDown();
 
     void LeftButtonUp();
@@ -142,6 +160,16 @@ private:
 
     bool _leftButton;
     bool _rightButton;
+
+    // Estado analogico del mando Xbox, normalizado (sticks [-1, 1],
+    // gatillos [0, 1]). Lo escribe View::RenderGamepad cada fotograma.
+    float _gamepadLX;
+    float _gamepadLY;
+    float _gamepadRX;
+    float _gamepadRY;
+    float _gamepadLT;
+    float _gamepadRT;
+    bool _gamepadConnected;
 
     int _relativemouseX;
     int _relativemouseY;

@@ -37,6 +37,7 @@ namespace Define {
 
     extern const csmInt32 KeyAmount;
     extern const csmChar *KeyDefine[];
+    extern const csmInt32 GamepadKeyBase;
 
     extern const csmChar *ResourcesPath;
     extern const csmChar *ModePath;

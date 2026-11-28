@@ -186,6 +186,27 @@ bool InfoReader::ModeFromConfig(const char *filePath, int _modeid)
 	}
 	_modeInfo[_modeid].ModelRightHandCount = index;
 
+	// Campos opcionales del modo mando Xbox (ver InfoReader.hpp).
+	// isMember: si el modo no los trae, quedan vacios / en 0.
+	_modeInfo[_modeid].LeftStickImageName =
+		CreateParam(root.isMember("LeftStickImageName")
+				? root["LeftStickImageName"].asCString()
+				: "");
+	_modeInfo[_modeid].RightStickImageName =
+		CreateParam(root.isMember("RightStickImageName")
+				? root["RightStickImageName"].asCString()
+				: "");
+	_modeInfo[_modeid].StickTravelPx =
+		root.isMember("StickTravelPx") ? root["StickTravelPx"].asInt() : 0;
+	_modeInfo[_modeid].LeftTriggerImageName =
+		CreateParam(root.isMember("LeftTriggerImageName")
+				? root["LeftTriggerImageName"].asCString()
+				: "");
+	_modeInfo[_modeid].RightTriggerImageName =
+		CreateParam(root.isMember("RightTriggerImageName")
+				? root["RightTriggerImageName"].asCString()
+				: "");
+
 	DeleteBuffer(buffer, _filePath.c_str());
 	return true;
 }
