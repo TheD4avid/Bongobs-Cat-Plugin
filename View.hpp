@@ -58,7 +58,7 @@ struct Mode {
 
 	// --- Modo mando Xbox (NULL en los demas modos) -------------------
 	// Caps de los sticks: sprites de canvas completo con solo el cap,
-	// que se desplazan con ResetLocation() segun el stick analogico.
+	// que se desplazan con ResetRect() segun el stick analogico.
 	Sprite *_leftStickCap;
 	Sprite *_rightStickCap;
 	// Recorrido maximo del stick en px del buffer de render.

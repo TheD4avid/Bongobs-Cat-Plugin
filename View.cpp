@@ -193,23 +193,32 @@ void View::RenderGamepad(int id)
 	    mode._leftTrigger == NULL && mode._rightTrigger == NULL)
 		return;
 
-	// El sprite de canvas completo esta centrado en el buffer en reposo,
-	// asi que desplazar su centro (dx, dy) desplaza el cap del stick
-	// exactamente esa cantidad. Y positivo de XInput = hacia arriba,
+	// El sprite del cap es de canvas completo y debe cubrir todo el buffer
+	// en reposo: ResetLocation() lo dibujaria a mitad de tamano y centrado
+	// (su _width es la mitad del buffer), asi que el cap quedaba
+	// desplazado hacia el centro y a mitad de escala. Con ResetRect()
+	// y el tamano completo del buffer el PNG queda 1:1 y el cap se mueve
+	// exactamente (dx, dy). Y positivo de XInput = hacia arriba,
 	// igual que el eje Y del buffer.
-	float cx = VtuberDelegate::GetInstance()->getBufferWidth(id) * 0.5f;
-	float cy = VtuberDelegate::GetInstance()->getBufferHeight(id) * 0.5f;
+	float bw = static_cast<float>(
+		VtuberDelegate::GetInstance()->getBufferWidth(id));
+	float bh = static_cast<float>(
+		VtuberDelegate::GetInstance()->getBufferHeight(id));
+	float cx = bw * 0.5f;
+	float cy = bh * 0.5f;
 
 	if (mode._leftStickCap) {
-		mode._leftStickCap->ResetLocation(
+		mode._leftStickCap->ResetRect(
 			cx + eventManager->GetGamepadLX() * mode._stickTravel,
-			cy + eventManager->GetGamepadLY() * mode._stickTravel);
+			cy + eventManager->GetGamepadLY() * mode._stickTravel,
+			bw, bh);
 		mode._leftStickCap->Render(id);
 	}
 	if (mode._rightStickCap) {
-		mode._rightStickCap->ResetLocation(
+		mode._rightStickCap->ResetRect(
 			cx + eventManager->GetGamepadRX() * mode._stickTravel,
-			cy + eventManager->GetGamepadRY() * mode._stickTravel);
+			cy + eventManager->GetGamepadRY() * mode._stickTravel,
+			bw, bh);
 		mode._rightStickCap->Render(id);
 	}
 	// Gatillos: el overlay se intensifica con la presion (0..1).
